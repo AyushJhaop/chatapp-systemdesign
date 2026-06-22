@@ -1,0 +1,228 @@
+version: '3.8'
+
+# ChatFlow Docker Compose Configuration
+# ======================================
+# 
+# This file orchestrates all services required for ChatFlow:
+# - FastAPI application
+# - MongoDB database
+# - Redis cache
+# - RabbitMQ message queue
+# - Nginx reverse proxy
+#
+# DOCKER COMPOSE NETWORKING:
+# - All services are on the same network (chatflow-network)
+# - Services can communicate using service names as hostnames
+# - Example: FastAPI connects to MongoDB at "mongodb:27017"
+#
+# SCALABILITY NOTE:
+# - This is a single-server setup (all services on one machine)
+# - In production with multiple servers:
+#   * Use Docker Swarm or Kubernetes for orchestration
+#   * Deploy services across multiple nodes
+#   * Use external managed services (AWS RDS, ElastiCache, etc.)
+#   * Implement service mesh for inter-service communication
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7.0
+    container_name: chatflow-mongodb
+    restart: always
+    environment:
+      MONGO_INITDB_DATABASE: chatflow
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./docs/seed_data.js:/docker-entrypoint-initdb.d/seed_data.js:ro
+    networks:
+      - chatflow-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/chatflow --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # PRODUCTION NOTES:
+    # - Use MongoDB Atlas (managed service) or
+    # - Set up replica set for high availability
+    # - Configure authentication (MONGO_INITDB_ROOT_USERNAME/PASSWORD)
+    # - Use persistent volumes for data
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: chatflow-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - chatflow-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    # PRODUCTION NOTES:
+    # - Use Redis Cluster for horizontal scaling
+    # - Use Redis Sentinel for high availability
+    # - Configure maxmemory and eviction policy
+    # - Enable persistence (AOF or RDB)
+
+  # RabbitMQ Message Queue
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: chatflow-rabbitmq
+    restart: always
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"   # AMQP protocol
+      - "15672:15672" # Management UI
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - chatflow-network
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # PRODUCTION NOTES:
+    # - Use RabbitMQ Cluster for high availability
+    # - Configure resource limits
+    # - Set up monitoring (Prometheus plugin)
+    # - Use dedicated nodes for broker
+
+  # FastAPI Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chatflow-app
+    restart: always
+    environment:
+      # Application
+      APP_NAME: ChatFlow
+      DEBUG: "False"
+      HOST: 0.0.0.0
+      PORT: 8000
+      
+      # Security (CHANGE THESE IN PRODUCTION!)
+      SECRET_KEY: "your-super-secret-key-change-in-production-min-32-chars"
+      
+      # MongoDB
+      MONGODB_URL: mongodb://mongodb:27017
+      MONGODB_DB_NAME: chatflow
+      
+      # Redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      
+      # RabbitMQ
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: guest
+      RABBITMQ_PASSWORD: guest
+      
+      # File Upload
+      UPLOAD_DIR: /app/data/uploads
+      MAX_FILE_SIZE: 5242880
+      
+      # CORS
+      CORS_ORIGINS: "http://localhost,http://localhost:3000,http://localhost:8080"
+      
+      # Logging
+      LOG_LEVEL: INFO
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data/uploads:/app/data/uploads
+      - ./logs:/app/logs
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - chatflow-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # PRODUCTION NOTES:
+    # - Use environment-specific .env files
+    # - Store secrets in vault (AWS Secrets Manager, HashiCorp Vault)
+    # - Run multiple replicas for high availability
+    # - Use container orchestration (Kubernetes)
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: chatflow-nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app
+    networks:
+      - chatflow-network
+    # PRODUCTION NOTES:
+    # - Configure SSL/TLS certificates (Let's Encrypt)
+    # - Enable HTTP/2
+    # - Configure rate limiting
+    # - Set up caching for static content
+    # - Use as load balancer for multiple app instances
+
+# Docker Networks
+networks:
+  chatflow-network:
+    driver: bridge
+    # PRODUCTION: Use overlay network for multi-host networking
+
+# Docker Volumes (Persistent Storage)
+volumes:
+  mongodb_data:
+    driver: local
+    # PRODUCTION: Use cloud storage volumes (AWS EBS, Azure Disk)
+  
+  redis_data:
+    driver: local
+  
+  rabbitmq_data:
+    driver: local
+
+# HORIZONTAL SCALING WITH DOCKER COMPOSE:
+# ========================================
+# 
+# To run multiple app instances:
+# docker-compose up --scale app=3
+# 
+# Nginx will load balance across instances.
+# 
+# IMPORTANT: WebSocket sticky sessions required!
+# Configure Nginx with ip_hash or cookie-based routing.
+#
+# PRODUCTION DEPLOYMENT:
+# ======================
+# 
+# Recommended: Kubernetes instead of Docker Compose
+# 
+# Benefits:
+# - Automatic scaling (HPA)
+# - Self-healing (restart failed pods)
+# - Rolling updates (zero downtime)
+# - Service discovery
+# - ConfigMaps and Secrets management
+# - Resource limits and requests
+# - Production-grade load balancing
