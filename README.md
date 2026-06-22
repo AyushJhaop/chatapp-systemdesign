@@ -2,12 +2,14 @@
 
 A backend-only real-time messaging platform built with Python FastAPI, designed to demonstrate **System Design** concepts, **Scalability Patterns**, and **Distributed Systems** architecture for college projects and viva presentations.
 
-![Python](https://img.shields.io/badge/Python-3.11-blue)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.109-green)
-![MongoDB](https://img.shields.io/badge/MongoDB-7.0-green)
-![Redis](https://img.shields.io/badge/Redis-7.0-red)
-![RabbitMQ](https://img.shields.io/badge/RabbitMQ-3.12-orange)
-![Docker](https://img.shields.io/badge/Docker-Compose-blue)
+[![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.109-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-7.0-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Redis](https://img.shields.io/badge/Redis-7.0-DC382D?logo=redis&logoColor=white)](https://redis.io/)
+[![RabbitMQ](https://img.shields.io/badge/RabbitMQ-3.12-FF6600?logo=rabbitmq&logoColor=white)](https://www.rabbitmq.com/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![GitHub Stars](https://img.shields.io/github/stars/AyushJhaop/chatapp-systemdesign?style=social)](https://github.com/AyushJhaop/chatapp-systemdesign)
 
 ---
 
